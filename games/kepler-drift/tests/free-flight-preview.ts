@@ -59,9 +59,20 @@ export function previewFreeFlight(game:Game):void {
   const sector=Math.max(1,Math.min(6,Number(params.get('sector'))||1));
   for(let i=1;i<sector;i++) {game.run.phase='upgrade';game.nextSector();}
   if(params.get('free-flight-preview')==='chase')game.toggleFlightView();
+  const pitch=(Number(params.get('pitch'))||0)*Math.PI/180;
+  const yaw=(Number(params.get('yaw'))||0)*Math.PI/180;
+  game.freeFlight.heading.setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'));
+  if(params.get('boost')==='true'){game.freeFlight.throttle=0;game.boost();}
   game.freeFlight.update(1,{steerX:0,steerY:0,strafe:0,throttle:0,boost:false,speed:36});
+  game.freeFlight.resetCamera(game.camera,game.flightView);
   sim.lastFrame=performance.now();sim.uiClock=1;sim.frame();
   document.getElementById('toast')!.classList.remove('visible');
+  // Exercise real continuous pitch input through both sky poles. This route
+  // remains development-only, and never advances with auto-fire or thrust.
+  if(params.get('motion')==='pitch-loop'){
+    game.autoFire=false;game.freeFlight.throttle=0;game.keys.add('ArrowUp');
+    game.renderer.setAnimationLoop(()=>sim.frame());return;
+  }
   const paint=()=>requestAnimationFrame(()=>{sim.lastFrame=performance.now();sim.uiClock=1;sim.frame();});
   window.addEventListener('keydown',paint);window.addEventListener('keyup',paint);document.addEventListener('click',paint);window.addEventListener('resize',paint);
 }

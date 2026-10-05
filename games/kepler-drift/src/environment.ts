@@ -2,8 +2,9 @@ import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mulberry32 } from './state';
 import { PlanetStorm } from './storm';
-import { sectorVisual, SECTOR_VISUALS } from './sectors';
+import { sectorVisual } from './sectors';
 import { QuietSkyShader } from './quiet-sky';
+import { NebulaSkyShader } from './nebula-sky';
 
 export interface SpaceEnvironment { root: T.Group; update(dt: number): void; setSector(sector: number): void; }
 
@@ -30,19 +31,11 @@ export function createEnvironment(scene: T.Scene, renderer: T.WebGLRenderer, tex
   const starField = new T.Points(sg,new T.PointsMaterial({size:1.65,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.6,fog:false}));
   cosmos.add(starField);
   const first = sectorVisual(1), ice = textures.get(first.planet)!;
-  for (let sector = 1; sector <= SECTOR_VISUALS.length; sector++) {
-    const url=sectorVisual(sector).sky;
-    if(!url) continue;
-    const panorama = textures.get(url)!;
-    // Keep the illustrated galaxies distant and crisp within the playable
-    // field of view rather than stretching a small crop over the whole screen.
-    panorama.wrapS = panorama.wrapT = T.RepeatWrapping;
-    panorama.repeat.set(-2.6, 1.65); panorama.offset.set(.45, -.25);
-    panorama.needsUpdate = true;
-  }
-  // The panorama is on the distant sphere, behind the independently lit planet,
-  // rocks and ship. Swapping preloaded maps never replaces the playable 3D scene.
-  const nebula = new T.MeshBasicMaterial({map:textures.get(sectorVisual(2).sky!)!,color:new T.Color().setScalar(.55),side:T.BackSide,depthWrite:false,fog:false,toneMapped:false});
+  // Sample the distant clouds from a 3D direction. Sphere UVs converge at the
+  // poles, which becomes visible when a free-flight pilot looks up or down.
+  const nebula = new T.ShaderMaterial({...NebulaSkyShader,
+    uniforms:{panorama:{value:textures.get(sectorVisual(2).sky!)!},tint:{value:new T.Color().setScalar(.55)}},
+    side:T.BackSide,depthWrite:false,fog:false,toneMapped:false});
   const quietSky=new T.ShaderMaterial({...QuietSkyShader,side:T.BackSide,depthWrite:false});
   const sky=new T.Mesh<T.SphereGeometry,T.Material>(new T.SphereGeometry(1150,64,48),quietSky); sky.name='Панорама сектора'; sky.renderOrder=-3;cosmos.add(sky);
 
@@ -68,8 +61,8 @@ export function createEnvironment(scene: T.Scene, renderer: T.WebGLRenderer, tex
     planetMaterial.map=textures.get(visual.planet)!; planetMaterial.bumpMap=planetMaterial.map; planetMaterial.emissiveMap=planetMaterial.map;
     planetMaterial.color.setHex(visual.planetTint); planetMaterial.bumpScale=visual.bump; planetMaterial.emissiveIntensity=visual.emission;
     planet.rotation.y=visual.planetRotation ?? 1.1;
-    nebula.color.setHex(visual.planetTint).multiplyScalar(.55);
-    if(visual.sky) nebula.map=textures.get(visual.sky)!;
+    nebula.uniforms.tint.value.setHex(visual.planetTint).multiplyScalar(.55);
+    if(visual.sky) nebula.uniforms.panorama.value=textures.get(visual.sky)!;
     sky.material=visual.sky ? nebula : quietSky; sky.rotation.set(...visual.skyRotation);
     starField.material.size=visual.sky ? 1.65 : 2.15; starField.material.opacity=visual.sky ? .6 : .88;
     atmosphere.material.uniforms.tint.value.setHex(visual.atmosphere); ringMat.uniforms.tint.value.setHex(visual.ring);
