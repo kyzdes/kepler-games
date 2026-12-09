@@ -30,3 +30,14 @@ npm --prefix games/kepler-apex run preview
 HTML на `/` и `/index.html` всегда возвращается полностью с `Cache-Control: no-cache`. Для него отключены ETag и проверка If-Modified-Since: у архивных выпусков могут совпасть размер файла и время модификации, хотя ссылки на новые JS/CSS уже другие. Ответ 304 в таком случае оставляет браузеру старое меню. Ресурсы с хешами в `/assets/` сохраняют долгий immutable-кеш. При создании архива также сохраняйте настоящее время модификации файлов.
 
 Размещайте только production-сборку `dist/`: dev-диагностика из `tests/` в неё не входит. Текущие публичные версии доступны по ссылкам в основном README.
+
+## Как это работает на moone.dev
+
+С 2026-12-09 обе игры собирает Dokploy на prime-server из ветки `main` при каждом push: образ — `deploy/Dockerfile` (Node собирает `dist/`, nginx-unprivileged раздаёт его по правилам кеша из `deploy/nginx.conf`), игра выбирается аргументом сборки `GAME=kepler-drift` или `GAME=kepler-apex`. Проверка живости — `/healthz`.
+
+Локально тот же образ:
+
+```sh
+docker build -f deploy/Dockerfile --build-arg GAME=kepler-drift -t kepler-drift .
+docker run --rm -p 8080:8080 kepler-drift
+```
